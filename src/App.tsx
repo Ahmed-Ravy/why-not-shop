@@ -1,28 +1,37 @@
-import { useEffect, useState } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router'
+import { AuthProvider } from './features/auth/AuthContext'
+import { CartProvider } from './features/cart/CartContext'
+import { BottomNav } from './components/layout/BottomNav'
+import { HomePage } from './pages/HomePage'
+import { AuthPage } from './pages/AuthPage'
+import { AccountPage } from './pages/AccountPage'
+import { AddBalancePage } from './pages/AddBalancePage'
+import { AdminPage } from './pages/AdminPage'
+import { CheckoutPage } from './pages/CheckoutPage'
+import { OrdersPage } from './pages/OrdersPage'
+import { FeaturesPage } from './pages/FeaturesPage'
 
-function App() {
-  const [status, setStatus] = useState('Checking Supabase connection...')
-
-  useEffect(() => {
-    const url = import.meta.env.VITE_SUPABASE_URL as string
-    const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string
-
-    fetch(`${url}/auth/v1/health`, { headers: { apikey: key } })
-      .then((res) =>
-        setStatus(
-          res.ok
-            ? 'Supabase connected ✅'
-            : `Connection failed (status ${res.status})`,
-        ),
-      )
-      .catch(() => setStatus('Could not reach Supabase ❌'))
-  }, [])
-
+export function App() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-black">
-      <h1 className="text-3xl font-bold text-purple-500">WHY NOT SHOP</h1>
-      <p className="text-gray-300">{status}</p>
-    </div>
+    <AuthProvider>
+      <CartProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/auth" element={<AuthPage />} />
+            <Route path="/account" element={<AccountPage />} />
+            <Route path="/add-balance" element={<AddBalancePage />} />
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/orders" element={<OrdersPage filter="all" />} />
+            <Route path="/completed" element={<OrdersPage filter="completed" />} />
+            <Route path="/received" element={<OrdersPage filter="received" />} />
+            <Route path="/features" element={<FeaturesPage />} />
+          </Routes>
+          <BottomNav />
+        </BrowserRouter>
+      </CartProvider>
+    </AuthProvider>
   )
 }
 
