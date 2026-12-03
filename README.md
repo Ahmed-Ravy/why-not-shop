@@ -15,7 +15,7 @@ Customers top up a wallet (bKash, Nagad, Binance), an admin verifies each paymen
 ## Features
 
 **Customer**
-- Sign up, sign in, password reset, profile editing
+- - Sign up, sign in (email and Google), password reset, profile editing
 - Product catalog with categories and search
 - Cart (saved in the browser) and wallet checkout
 - Wallet balance and deposit requests (bKash, Nagad, Binance, minimum 20 BDT) with payment proof upload
@@ -85,6 +85,7 @@ Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `NODE_VERSION=22` a
 
 ## Notes and Limitations
 
+- Google sign-in runs in Google's "Testing" mode, so only approved test users can use it. Publishing it needs a public privacy policy page.
 - Email confirmation is turned off in the demo project for easy sign-up. Enable it for production.
 - Free-tier limits apply (Supabase Free pauses an inactive project after about a week).
 
@@ -92,5 +93,4 @@ Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `NODE_VERSION=22` a
 
 - Hide `purchase_cost` from the public product API (admin-only access)
 - Sales reports, expense tracking, profit and loss, CSV export, audit logs
-- Google sign-in, coupons, referrals, daily check-in
 - Clean up remaining lint warnings and split the JS bundle
