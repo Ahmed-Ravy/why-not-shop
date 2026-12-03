@@ -1,19 +1,35 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Lock, Mail, User, ArrowLeft, Loader2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
-type AuthMode = 'login' | 'register' | 'reset'
+type AuthMode = 'login' | 'register' | 'reset' | 'update'
 
 export function AuthPage() {
   const navigate = useNavigate()
-  const [mode, setMode] = useState<AuthMode>('login')
+  const [mode, setMode] = useState<AuthMode>(() =>
+    window.location.hash.includes('type=recovery') ? 'update' : 'login',
+  )
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+
+  // When the user opens the password-reset link from their email,
+  // Supabase signs them in temporarily and fires PASSWORD_RECOVERY.
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setMode('update')
+        setError(null)
+        setMessage(null)
+      }
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -43,6 +59,14 @@ export function AuthPage() {
         } else {
           setMessage('Account created! Please check your email to confirm your account.')
         }
+      } else if (mode === 'update') {
+        if (password !== confirmPassword) {
+          throw new Error('The two passwords do not match.')
+        }
+        const { error: updateErr } = await supabase.auth.updateUser({ password })
+        if (updateErr) throw updateErr
+        window.history.replaceState(null, '', '/auth')
+        navigate('/account')
       } else {
         const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/auth`,
@@ -85,11 +109,13 @@ export function AuthPage() {
             {mode === 'login' && 'Welcome Back'}
             {mode === 'register' && 'Create Your Account'}
             {mode === 'reset' && 'Reset Password'}
+            {mode === 'update' && 'Set a New Password'}
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
             {mode === 'login' && 'Sign in to access your wallet and digital orders.'}
             {mode === 'register' && 'Join to top up your wallet and shop digital products.'}
             {mode === 'reset' && 'Enter your email to receive a password reset link.'}
+            {mode === 'update' && 'Choose a new password for your account.'}
           </p>
         </div>
 
@@ -124,6 +150,7 @@ export function AuthPage() {
             </div>
           )}
 
+          {mode !== 'update' && (
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               Email Address
@@ -140,11 +167,14 @@ export function AuthPage() {
               />
             </div>
           </div>
+          )}
 
           {mode !== 'reset' && (
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <label className="text-xs font-medium text-zinc-300">Password</label>
+                <label className="text-xs font-medium text-zinc-300">
+                  {mode === 'update' ? 'New Password' : 'Password'}
+                </label>
                 {mode === 'login' && (
                   <button
                     type="button"
@@ -174,6 +204,26 @@ export function AuthPage() {
             </div>
           )}
 
+          {mode === 'update' && (
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Confirm New Password
+              </label>
+              <div className="relative">
+                <Lock className="absolute top-3 left-3.5 h-4 w-4 text-zinc-500" />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2.5 pr-4 pl-10 text-sm text-white placeholder-zinc-500 focus:border-purple-500 focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={loading}
@@ -183,10 +233,11 @@ export function AuthPage() {
             {mode === 'login' && 'Sign In'}
             {mode === 'register' && 'Create Account'}
             {mode === 'reset' && 'Send Reset Link'}
+            {mode === 'update' && 'Update Password'}
           </button>
         </form>
 
-        {mode !== 'reset' && (
+        {(mode === 'login' || mode === 'register') && (
           <>
             <div className="my-5 flex items-center gap-3">
               <div className="h-px flex-1 bg-zinc-800" />

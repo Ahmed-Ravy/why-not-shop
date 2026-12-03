@@ -13,12 +13,13 @@ import {
   Save,
   Trash2,
   ImagePlus,
+  MessageSquare,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../features/auth/AuthContext'
 import type { Category, Product } from '../types/database'
 
-type AdminTab = 'deposits' | 'products' | 'orders'
+type AdminTab = 'deposits' | 'products' | 'orders' | 'support'
 
 interface AdminDeposit {
   id: string
@@ -41,6 +42,17 @@ interface AdminOrder {
   status: string
   customer_note: string | null
   delivery_data: string | null
+  created_at: string
+  profiles?: { email: string; full_name: string | null } | null
+}
+
+interface AdminTicket {
+  id: string
+  user_id: string
+  subject: string
+  message: string
+  admin_reply: string | null
+  status: 'open' | 'answered' | 'closed'
   created_at: string
   profiles?: { email: string; full_name: string | null } | null
 }
@@ -93,6 +105,8 @@ export function AdminPage() {
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [orders, setOrders] = useState<AdminOrder[]>([])
+  const [tickets, setTickets] = useState<AdminTicket[]>([])
+  const [replyInputs, setReplyInputs] = useState<Record<string, string>>({})
   const [busyId, setBusyId] = useState<string | null>(null)
   const [statusBanner, setStatusBanner] = useState<string | null>(null)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
@@ -132,7 +146,7 @@ export function AdminPage() {
 
   const loadAllAdminData = useCallback(async () => {
     setErrorBanner(null)
-    const [depRes, prodRes, catRes, ordRes] = await Promise.all([
+    const [depRes, prodRes, catRes, ordRes, tickRes] = await Promise.all([
       supabase
         .from('deposits')
         .select('*, profiles:user_id(email, full_name)')
@@ -144,6 +158,10 @@ export function AdminPage() {
       supabase.from('categories').select('*').order('name'),
       supabase
         .from('orders')
+        .select('*, profiles:user_id(email, full_name)')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('support_tickets')
         .select('*, profiles:user_id(email, full_name)')
         .order('created_at', { ascending: false }),
     ])
@@ -167,6 +185,15 @@ export function AdminPage() {
         map[o.id] = o.delivery_data ?? ''
       })
       setDeliveryInputs(map)
+    }
+    if (tickRes.data) {
+      const tix = tickRes.data as unknown as AdminTicket[]
+      setTickets(tix)
+      const replies: Record<string, string> = {}
+      tix.forEach((t) => {
+        replies[t.id] = t.admin_reply ?? ''
+      })
+      setReplyInputs(replies)
     }
   }, [categoryId])
 
@@ -449,6 +476,38 @@ export function AdminPage() {
     setBusyId(null)
   }
 
+  const handleTicketUpdate = async (
+    ticket: AdminTicket,
+    nextStatus: 'answered' | 'closed',
+  ) => {
+    const reply = (replyInputs[ticket.id] ?? '').trim()
+    if (nextStatus === 'answered' && !reply) {
+      setErrorBanner('Write a reply before sending.')
+      return
+    }
+    setBusyId(ticket.id)
+    setErrorBanner(null)
+    setStatusBanner(null)
+
+    const { data, error } = await supabase
+      .from('support_tickets')
+      .update({ admin_reply: reply || ticket.admin_reply, status: nextStatus })
+      .eq('id', ticket.id)
+      .select('id')
+
+    if (error) {
+      setErrorBanner(error.message)
+    } else if (!data || data.length === 0) {
+      setErrorBanner('Ticket was not updated. Staff access is required.')
+    } else {
+      setStatusBanner(
+        nextStatus === 'closed' ? 'Ticket closed.' : 'Reply sent to the customer.',
+      )
+      await loadAllAdminData()
+    }
+    setBusyId(null)
+  }
+
   const handleRefundOrder = async (orderId: string) => {
     setBusyId(orderId)
     setErrorBanner(null)
@@ -475,6 +534,7 @@ export function AdminPage() {
   }
 
   const pendingCount = deposits.filter((d) => d.status === 'pending').length
+  const openTickets = tickets.filter((t) => t.status === 'open').length
 
   return (
     <div className="min-h-screen bg-black px-4 pt-6 pb-24 text-white">
@@ -493,7 +553,7 @@ export function AdminPage() {
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <button
             type="button"
             onClick={() => setActiveTab('deposits')}
@@ -531,6 +591,19 @@ export function AdminPage() {
           >
             <Package className="h-4 w-4" />
             Orders ({orders.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('support')}
+            className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold transition ${
+              activeTab === 'support'
+                ? 'border-purple-500 bg-purple-600/20 text-purple-300'
+                : 'border-zinc-800 bg-zinc-950 text-zinc-400'
+            }`}
+          >
+            <MessageSquare className="h-4 w-4" />
+            Support {openTickets > 0 && `(${openTickets})`}
           </button>
         </div>
 
@@ -939,6 +1012,77 @@ export function AdminPage() {
                     placeholder="Enter digital key / activation details for customer..."
                     className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
                   />
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: SUPPORT */}
+        {activeTab === 'support' && (
+          <div className="space-y-3">
+            {tickets.length === 0 ? (
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6 text-center text-xs text-zinc-400">
+                No support tickets yet.
+              </div>
+            ) : (
+              tickets.map((t) => (
+                <div
+                  key={t.id}
+                  className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold text-white">{t.subject}</p>
+                      <p className="text-xs text-zinc-400">
+                        {t.profiles?.email ?? t.user_id} •{' '}
+                        {new Date(t.created_at).toLocaleString()}
+                      </p>
+                    </div>
+                    <span className="rounded bg-zinc-800 px-2 py-0.5 text-xs uppercase text-zinc-300">
+                      {t.status}
+                    </span>
+                  </div>
+
+                  <p className="rounded-xl bg-zinc-900 px-3 py-2 text-xs whitespace-pre-line text-zinc-200">
+                    {t.message}
+                  </p>
+
+                  {t.status !== 'closed' && (
+                    <>
+                      <textarea
+                        value={replyInputs[t.id] ?? ''}
+                        onChange={(e) =>
+                          setReplyInputs((prev) => ({ ...prev, [t.id]: e.target.value }))
+                        }
+                        rows={3}
+                        placeholder="Write your reply to the customer..."
+                        className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={busyId === t.id}
+                          onClick={() => handleTicketUpdate(t, 'answered')}
+                          className="rounded-lg bg-purple-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-purple-500 disabled:opacity-40"
+                        >
+                          Send Reply
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === t.id}
+                          onClick={() => handleTicketUpdate(t, 'closed')}
+                          className="rounded-lg bg-zinc-800 px-3.5 py-1.5 text-xs font-bold text-zinc-200 hover:bg-zinc-700 disabled:opacity-40"
+                        >
+                          Close Ticket
+                        </button>
+                      </div>
+                    </>
+                  )}
+
+                  {t.status === 'closed' && t.admin_reply && (
+                    <p className="text-xs text-purple-300">Reply: {t.admin_reply}</p>
+                  )}
                 </div>
               ))
             )}

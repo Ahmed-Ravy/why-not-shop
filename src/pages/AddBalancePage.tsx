@@ -32,12 +32,12 @@ const PAYMENT_INSTRUCTIONS: Record<
 > = {
   bKash: {
     label: 'bKash Personal / Send Money',
-    account: '017XXXXXXXX',
+    account: '01777777777',
     note: 'Send BDT amount (min 20 BDT) and enter the Sender Number + TrxID below.',
   },
   Nagad: {
     label: 'Nagad Personal / Send Money',
-    account: '018XXXXXXXX',
+    account: '01888888888',
     note: 'Send BDT amount (min 20 BDT) and enter the Sender Number + Transaction ID.',
   },
   Binance: {
