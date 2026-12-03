@@ -10,6 +10,7 @@ import { AdminPage } from './pages/AdminPage'
 import { CheckoutPage } from './pages/CheckoutPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { FeaturesPage } from './pages/FeaturesPage'
+import { ProductDetailPage } from './pages/ProductDetailPage'
 
 export function App() {
   return (
@@ -27,6 +28,7 @@ export function App() {
             <Route path="/completed" element={<OrdersPage filter="completed" />} />
             <Route path="/received" element={<OrdersPage filter="received" />} />
             <Route path="/features" element={<FeaturesPage />} />
+            <Route path="/product/:id" element={<ProductDetailPage />} />
           </Routes>
           <BottomNav />
         </BrowserRouter>

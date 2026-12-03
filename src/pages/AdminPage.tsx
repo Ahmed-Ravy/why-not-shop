@@ -11,6 +11,8 @@ import {
   ArrowLeft,
   Eye,
   Save,
+  Trash2,
+  ImagePlus,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../features/auth/AuthContext'
@@ -50,6 +52,38 @@ interface ProductEditDraft {
   exact_stock: string
 }
 
+const IMAGE_BUCKET = 'product-images'
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+function validateImageFile(file: File): string | null {
+  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    return 'Only JPG, PNG or WEBP images are allowed.'
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return 'Image must be 2 MB or smaller.'
+  }
+  return null
+}
+
+async function uploadProductImage(file: File): Promise<string> {
+  const ext =
+    file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+  const path = `${crypto.randomUUID()}.${ext}`
+  const { error } = await supabase.storage
+    .from(IMAGE_BUCKET)
+    .upload(path, file, { contentType: file.type, cacheControl: '3600' })
+  if (error) throw new Error(error.message)
+  return supabase.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl
+}
+
+function imagePathFromUrl(url: string | null): string | null {
+  if (!url) return null
+  const marker = `/${IMAGE_BUCKET}/`
+  const i = url.indexOf(marker)
+  return i === -1 ? null : url.slice(i + marker.length)
+}
+
 export function AdminPage() {
   const navigate = useNavigate()
   const { user, loading: authLoading, isStaff, isAdmin, refreshUserData } = useAuth()
@@ -72,6 +106,8 @@ export function AdminPage() {
   const [deliveryType, setDeliveryType] = useState<'instant' | 'manual'>('instant')
   const [description, setDescription] = useState('')
   const [creatingProduct, setCreatingProduct] = useState(false)
+  const [newImageFile, setNewImageFile] = useState<File | null>(null)
+  const [fileInputKey, setFileInputKey] = useState(0)
 
   // Per-product edit drafts (price, cost, custom add stock, exact stock)
   const [productDrafts, setProductDrafts] = useState<Record<string, ProductEditDraft>>({})
@@ -235,6 +271,61 @@ export function AdminPage() {
     setBusyId(null)
   }
 
+  const handleChangeImage = async (product: Product, file: File | undefined) => {
+    if (!file) return
+    const problem = validateImageFile(file)
+    if (problem) {
+      setErrorBanner(problem)
+      return
+    }
+    setBusyId(product.id)
+    setErrorBanner(null)
+    setStatusBanner(null)
+    try {
+      const url = await uploadProductImage(file)
+      const { error } = await supabase
+        .from('products')
+        .update({ image_url: url })
+        .eq('id', product.id)
+      if (error) throw new Error(error.message)
+      const oldPath = imagePathFromUrl(product.image_url)
+      if (oldPath) await supabase.storage.from(IMAGE_BUCKET).remove([oldPath])
+      setStatusBanner(`Image updated for "${product.title}".`)
+      await loadAllAdminData()
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Image upload failed.')
+    }
+    setBusyId(null)
+  }
+
+  const handleDeleteProduct = async (product: Product) => {
+    const sure = window.confirm(
+      `Delete "${product.title}" permanently? Past orders will keep their history.`,
+    )
+    if (!sure) return
+    setBusyId(product.id)
+    setErrorBanner(null)
+    setStatusBanner(null)
+
+    const { data, error } = await supabase
+      .from('products')
+      .delete()
+      .eq('id', product.id)
+      .select('id')
+
+    if (error) {
+      setErrorBanner(error.message)
+    } else if (!data || data.length === 0) {
+      setErrorBanner('Delete was not allowed. Only an admin can delete products.')
+    } else {
+      const oldPath = imagePathFromUrl(product.image_url)
+      if (oldPath) await supabase.storage.from(IMAGE_BUCKET).remove([oldPath])
+      setStatusBanner(`Deleted "${product.title}".`)
+      await loadAllAdminData()
+    }
+    setBusyId(null)
+  }
+
   const handleViewProof = async (proofPath: string) => {
     const { data, error } = await supabase.storage
       .from('payment-proofs')
@@ -292,8 +383,26 @@ export function AdminPage() {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '')}-${Date.now().toString().slice(-4)}`
 
+    let imageUrl: string | null = null
+    if (newImageFile) {
+      const problem = validateImageFile(newImageFile)
+      if (problem) {
+        setErrorBanner(problem)
+        setCreatingProduct(false)
+        return
+      }
+      try {
+        imageUrl = await uploadProductImage(newImageFile)
+      } catch (err) {
+        setErrorBanner(err instanceof Error ? err.message : 'Image upload failed.')
+        setCreatingProduct(false)
+        return
+      }
+    }
+
     const { error } = await supabase.from('products').insert({
       title: title.trim(),
+      image_url: imageUrl,
       slug,
       category_id: categoryId || null,
       description: description.trim() || 'Digital product / online service',
@@ -311,6 +420,8 @@ export function AdminPage() {
       setStatusBanner('New product added to storefront!')
       setTitle('')
       setDescription('')
+      setNewImageFile(null)
+      setFileInputKey((k) => k + 1)
       await loadAllAdminData()
     }
     setCreatingProduct(false)
@@ -583,6 +694,19 @@ export function AdminPage() {
                 </div>
               </div>
 
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-400">
+                  Product Image (JPG, PNG or WEBP, max 2 MB)
+                </label>
+                <input
+                  key={fileInputKey}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => setNewImageFile(e.target.files?.[0] ?? null)}
+                  className="block w-full text-xs text-zinc-300 file:mr-3 file:rounded-lg file:border-0 file:bg-purple-600/25 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-purple-200"
+                />
+              </div>
+
               <input
                 type="text"
                 value={description}
@@ -615,6 +739,18 @@ export function AdminPage() {
                     className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-900">
+                          {p.image_url ? (
+                            <img
+                              src={p.image_url}
+                              alt={p.title}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <ImagePlus className="h-5 w-5 text-zinc-600" />
+                          )}
+                        </div>
                       <div>
                         <p className="text-sm font-bold text-white">{p.title}</p>
                         <p className="text-xs text-zinc-400">
@@ -622,6 +758,7 @@ export function AdminPage() {
                           {Number(p.purchase_cost).toFixed(0)} • Current Stock:{' '}
                           <span className="font-bold text-purple-300">{p.stock}</span>
                         </p>
+                      </div>
                       </div>
 
                       {/* Quick Custom Stock Add (e.g. 2) */}
@@ -704,6 +841,34 @@ export function AdminPage() {
                       >
                         <Save className="h-3.5 w-3.5" /> Save Changes
                       </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-bold text-zinc-200 hover:bg-zinc-800">
+                        <ImagePlus className="h-3.5 w-3.5" />
+                        {p.image_url ? 'Change Image' : 'Upload Image'}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          disabled={busyId === p.id}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            e.target.value = ''
+                            handleChangeImage(p, file)
+                          }}
+                        />
+                      </label>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          disabled={busyId === p.id}
+                          onClick={() => handleDeleteProduct(p)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-red-600/20 px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-red-600/30 disabled:opacity-40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Delete
+                        </button>
+                      )}
                     </div>
                   </div>
                 )

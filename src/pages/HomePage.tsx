@@ -218,7 +218,16 @@ export function HomePage() {
                   key={product.id}
                   className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-950 p-4 transition hover:border-purple-500/40"
                 >
-                  <div>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`View details of ${product.title}`}
+                    onClick={() => navigate(`/product/${product.id}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') navigate(`/product/${product.id}`)
+                    }}
+                    className="cursor-pointer"
+                  >
                     <div className="mb-3 flex h-28 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-purple-950/40 to-zinc-900">
                       {product.image_url ? (
                         <img
