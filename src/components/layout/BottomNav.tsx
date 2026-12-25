@@ -1,22 +1,20 @@
 import { NavLink } from 'react-router'
 import {
   Home,
+  LayoutGrid,
+  Package,
+  Inbox,
   Wallet,
   User,
-  Package,
-  CheckCircle2,
-  Inbox,
-  Sparkles,
 } from 'lucide-react'
 
 const navItems = [
   { to: '/', label: 'Home', icon: Home, end: true },
+  { to: '/products', label: 'Products', icon: LayoutGrid },
+  { to: '/orders', label: 'My Orders', icon: Package },
+  { to: '/received', label: 'Received', icon: Inbox },
   { to: '/add-balance', label: 'Add Balance', icon: Wallet },
   { to: '/account', label: 'Account', icon: User },
-  { to: '/orders', label: 'Orders', icon: Package },
-  { to: '/completed', label: 'Completed', icon: CheckCircle2 },
-  { to: '/received', label: 'Received', icon: Inbox },
-  { to: '/features', label: 'Features', icon: Sparkles },
 ]
 
 export function BottomNav() {
@@ -29,7 +27,7 @@ export function BottomNav() {
             to={to}
             end={end}
             className={({ isActive }) =>
-              `flex min-w-[54px] flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-[10px] font-medium transition ${
+              `flex min-w-[56px] flex-1 flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-[10px] font-medium transition ${
                 isActive
                   ? 'bg-purple-600/15 text-purple-400'
                   : 'text-zinc-400 hover:text-zinc-200'

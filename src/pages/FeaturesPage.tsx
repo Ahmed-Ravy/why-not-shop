@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import {
   MessageSquare,
   Bell,
@@ -10,7 +10,8 @@ import {
   Wallet,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { useAuth } from '../features/auth/AuthContext'
+import { useAuth } from '../hooks/useAuth'
+import { ContactSupportBar } from '../components/ui/ContactSupportBar'
 
 type SectionTab = 'support' | 'notifications' | 'policies'
 
@@ -33,9 +34,15 @@ interface NotificationRow {
 
 export function FeaturesPage() {
   const navigate = useNavigate()
-  const { user, wallet } = useAuth()
+  const [searchParams] = useSearchParams()
+  const { user, availableBalance } = useAuth()
 
-  const [tab, setTab] = useState<SectionTab>('support')
+  const initialTab = searchParams.get('tab')
+  const [tab, setTab] = useState<SectionTab>(
+    initialTab === 'notifications' || initialTab === 'policies'
+      ? initialTab
+      : 'support',
+  )
   const [tickets, setTickets] = useState<SupportTicketRow[]>([])
   const [notifications, setNotifications] = useState<NotificationRow[]>([])
   const [subject, setSubject] = useState('')
@@ -43,9 +50,27 @@ export function FeaturesPage() {
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
 
-  const loadUserSupportAndNotifications = useCallback(async () => {
-    if (!user) return
+  const reloadSupport = useCallback(async (uid: string) => {
     const [tRes, nRes] = await Promise.all([
+      supabase
+        .from('support_tickets')
+        .select('*')
+        .eq('user_id', uid)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', uid)
+        .order('created_at', { ascending: false }),
+    ])
+    if (tRes.data) setTickets(tRes.data as SupportTicketRow[])
+    if (nRes.data) setNotifications(nRes.data as NotificationRow[])
+  }, [])
+
+  useEffect(() => {
+    if (!user?.id) return
+    let active = true
+    Promise.all([
       supabase
         .from('support_tickets')
         .select('*')
@@ -56,17 +81,15 @@ export function FeaturesPage() {
         .select('*')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false }),
-    ])
-
-    if (tRes.data) setTickets(tRes.data as SupportTicketRow[])
-    if (nRes.data) setNotifications(nRes.data as NotificationRow[])
-  }, [user])
-
-  useEffect(() => {
-    if (user) {
-      loadUserSupportAndNotifications()
+    ]).then(([tRes, nRes]) => {
+      if (!active) return
+      if (tRes.data) setTickets(tRes.data as SupportTicketRow[])
+      if (nRes.data) setNotifications(nRes.data as NotificationRow[])
+    })
+    return () => {
+      active = false
     }
-  }, [user, loadUserSupportAndNotifications])
+  }, [user?.id])
 
   const handleCreateTicket = async (e: FormEvent) => {
     e.preventDefault()
@@ -89,7 +112,7 @@ export function FeaturesPage() {
       setSubject('')
       setMessage('')
       setFeedback('Support ticket submitted! Our team will reply soon.')
-      await loadUserSupportAndNotifications()
+      await reloadSupport(user.id)
     }
     setSubmitting(false)
   }
@@ -103,7 +126,7 @@ export function FeaturesPage() {
       .eq('user_id', user.id)
 
     if (!error) {
-      await loadUserSupportAndNotifications()
+      await reloadSupport(user.id)
     }
   }
 
@@ -115,7 +138,7 @@ export function FeaturesPage() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-purple-400" />
-            <h1 className="text-xl font-extrabold">Website Features &amp; Support</h1>
+            <h1 className="text-xl font-extrabold">Support, Alerts &amp; Policies</h1>
           </div>
 
           {user && (
@@ -126,11 +149,13 @@ export function FeaturesPage() {
             >
               <Wallet className="h-4 w-4 text-purple-400" />
               <span className="text-sm font-bold text-white">
-                ৳ {Number(wallet?.balance ?? 0).toFixed(2)}
+                ৳ {availableBalance.toFixed(2)}
               </span>
             </button>
           )}
         </div>
+
+        <ContactSupportBar compact />
 
         {/* Section Tabs */}
         <div className="grid grid-cols-3 gap-2">
@@ -298,15 +323,20 @@ export function FeaturesPage() {
         {/* POLICIES TAB */}
         {tab === 'policies' && (
           <div className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-5 text-xs text-zinc-300">
-            <h2 className="text-base font-bold text-white">Store Policies &amp; Guidelines</h2>
+            <h2 className="text-base font-bold text-white">
+              Store Policies &amp; Guidelines
+            </h2>
             <p>
-              <strong className="text-purple-300">Wallet Deposits:</strong> Minimum deposit is 20 BDT via bKash, Nagad, or Binance. Every deposit is manually verified by Admin before balance is credited.
+              <strong className="text-purple-300">Wallet Deposits:</strong> Add balance via enabled bKash, Nagad, or Binance methods. Duplicate transaction IDs are rejected automatically.
             </p>
             <p>
-              <strong className="text-purple-300">Digital Delivery:</strong> Orders are fulfilled with digital keys, activation details, or service updates visible directly inside your Orders page.
+              <strong className="text-purple-300">Auto &amp; Manual Delivery:</strong> Facebook IDs (Google Sheets synced), Ready YT Gmails, VPN &amp; Gmail accounts are delivered automatically after checkout. Own-Gmail YouTube Premium orders require manual admin approval.
             </p>
             <p>
-              <strong className="text-purple-300">Refunds:</strong> Eligible cancelled or unfulfilled wallet orders can be refunded by Admin directly back to your wallet balance.
+              <strong className="text-purple-300">Virtual Number Auto-Refund:</strong> Funds are held temporarily until OTP arrives. If no OTP is received before timeout, the order cancels automatically and 100% of the held balance refunds to your wallet.
+            </p>
+            <p>
+              <strong className="text-purple-300">Single Device Security:</strong> Each user account may be active on only one device at a time. New sign-ins automatically sign out previous devices.
             </p>
           </div>
         )}

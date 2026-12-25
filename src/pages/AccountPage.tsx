@@ -1,29 +1,48 @@
 import { useState, useEffect, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { Wallet, ShieldCheck, LogOut, Save, UserCircle } from 'lucide-react'
-import { useAuth } from '../features/auth/AuthContext'
+import {
+  Wallet,
+  ShieldCheck,
+  LogOut,
+  Save,
+  UserCircle,
+  History,
+  Smartphone,
+  Package,
+} from 'lucide-react'
+import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
+import { validateBangladeshPhone } from '../lib/validation'
+import { ContactSupportBar } from '../components/ui/ContactSupportBar'
 
 export function AccountPage() {
   const navigate = useNavigate()
-  const { user, profile, role, wallet, loading, isStaff, refreshUserData, signOut } = useAuth()
-  const [fullName, setFullName] = useState('')
-  const [phone, setPhone] = useState('')
+  const {
+    user,
+    profile,
+    role,
+    availableBalance,
+    heldBalance,
+    loading,
+    isStaff,
+    refreshUserData,
+    signOut,
+  } = useAuth()
+
+  const [fullNameDraft, setFullNameDraft] = useState<string | null>(null)
+  const [phoneDraft, setPhoneDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  const fullName = fullNameDraft ?? profile?.full_name ?? ''
+  const phone = phoneDraft ?? profile?.phone ?? ''
 
   useEffect(() => {
     if (!loading && !user) {
       navigate('/auth')
     }
   }, [loading, user, navigate])
-
-  useEffect(() => {
-    if (profile) {
-      setFullName(profile.full_name ?? '')
-      setPhone(profile.phone ?? '')
-    }
-  }, [profile])
 
   if (loading || !user) {
     return (
@@ -35,15 +54,30 @@ export function AccountPage() {
 
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault()
-    setSaving(true)
     setSavedMsg(null)
+    setErrorMsg(null)
+
+    const phoneCheck = validateBangladeshPhone(phone, {
+      allowEmpty: true,
+      label: 'Phone number',
+    })
+    if (!phoneCheck.valid) {
+      setErrorMsg(phoneCheck.error ?? 'Enter a valid Bangladesh phone number.')
+      return
+    }
+
+    setSaving(true)
     const { error } = await supabase
       .from('profiles')
-      .update({ full_name: fullName.trim(), phone: phone.trim() })
+      .update({ full_name: fullName.trim(), phone: phoneCheck.normalized || null })
       .eq('id', user.id)
 
-    if (!error) {
+    if (error) {
+      setErrorMsg(error.message)
+    } else {
       await refreshUserData()
+      setFullNameDraft(null)
+      setPhoneDraft(null)
       setSavedMsg('Profile updated successfully!')
     }
     setSaving(false)
@@ -56,7 +90,9 @@ export function AccountPage() {
           <div className="flex items-center gap-3">
             <UserCircle className="h-10 w-10 text-purple-400" />
             <div>
-              <h1 className="text-lg font-bold">{profile?.full_name || 'Customer'}</h1>
+              <h1 className="text-lg font-bold">
+                {profile?.full_name || 'Customer'}
+              </h1>
               <p className="text-xs text-zinc-400">{user.email}</p>
             </div>
           </div>
@@ -80,11 +116,40 @@ export function AccountPage() {
             </button>
           </div>
           <p className="mt-3 text-3xl font-extrabold tracking-tight text-white">
-            ৳ {Number(wallet?.balance ?? 0).toFixed(2)}
+            ৳ {availableBalance.toFixed(2)}
           </p>
+          {heldBalance > 0 && (
+            <p className="mt-1 text-xs text-amber-300">
+              Temporarily held for Virtual Number OTP: ৳ {heldBalance.toFixed(2)}
+            </p>
+          )}
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/wallet-history')}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/70 py-2 text-xs font-semibold text-zinc-200 hover:border-purple-500/40"
+            >
+              <History className="h-3.5 w-3.5" /> Wallet History
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/orders')}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/70 py-2 text-xs font-semibold text-zinc-200 hover:border-purple-500/40"
+            >
+              <Package className="h-3.5 w-3.5" /> Order History
+            </button>
+          </div>
         </div>
 
-        {/* Admin Dashboard Shortcut (Visible only to Admin/Support) */}
+        {/* Single Device Security Notice */}
+        <div className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3.5 text-xs text-zinc-300">
+          <Smartphone className="h-4 w-4 shrink-0 text-purple-400" />
+          <span>
+            Single-device protection active. Logging in on another phone automatically logs out this device.
+          </span>
+        </div>
+
+        {/* Admin Dashboard Shortcut */}
         {isStaff && (
           <button
             type="button"
@@ -94,8 +159,12 @@ export function AccountPage() {
             <div className="flex items-center gap-3">
               <ShieldCheck className="h-5 w-5 text-emerald-400" />
               <div>
-                <p className="text-sm font-semibold text-emerald-300">Admin Control Panel</p>
-                <p className="text-xs text-emerald-400/80">Manage deposits, orders, products & users</p>
+                <p className="text-sm font-semibold text-emerald-300">
+                  Admin Control Panel
+                </p>
+                <p className="text-xs text-emerald-400/80">
+                  Overview, deposits, stock, sheets sync, users &amp; pricing
+                </p>
               </div>
             </div>
             <span className="text-xs font-semibold text-emerald-300">Open →</span>
@@ -113,22 +182,36 @@ export function AccountPage() {
               {savedMsg}
             </p>
           )}
+          {errorMsg && (
+            <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+              {errorMsg}
+            </p>
+          )}
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Full Name</label>
+            <label className="mb-1 block text-xs text-zinc-400">
+              Full Name (Optional)
+            </label>
             <input
               type="text"
               value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              onChange={(e) => setFullNameDraft(e.target.value)}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white focus:border-purple-500 focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Phone Number</label>
+            <label className="mb-1 block text-xs text-zinc-400">
+              Phone Number (BD: 013–019, 11 digits)
+            </label>
             <input
               type="tel"
+              inputMode="tel"
+              maxLength={14}
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="01XXXXXXXXX"
+              onChange={(e) => {
+                setPhoneDraft(e.target.value.replace(/[^\d+\s-]/g, ''))
+                if (errorMsg) setErrorMsg(null)
+              }}
+              placeholder="01748129364"
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white focus:border-purple-500 focus:outline-none"
             />
           </div>
@@ -140,6 +223,8 @@ export function AccountPage() {
             <Save className="h-4 w-4" /> {saving ? 'Saving...' : 'Save Changes'}
           </button>
         </form>
+
+        <ContactSupportBar compact />
 
         <button
           type="button"

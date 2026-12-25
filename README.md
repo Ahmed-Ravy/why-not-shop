@@ -1,96 +1,48 @@
 # WHY NOT SHOP
 
-A premium digital products and services e-commerce platform with a manually verified wallet system.
-Customers top up a wallet (bKash, Nagad, Binance), an admin verifies each payment, and customers then buy digital products with their wallet balance.
+Digital products & services e-commerce platform (`Whynotshopping.com`) featuring wallet checkout, automatic/manual delivery, Google Sheets stock sync, Live OTP virtual numbers, single-device session enforcement, and a modular Admin dashboard.
 
-**Live demo:** https://why-not-shop-app.taiabahmed1806.workers.dev
-
-## Tech Stack
-
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, React Router
-- **Backend:** Supabase (PostgreSQL, Auth, Storage, SQL functions / RPC)
-- **Hosting:** Cloudflare (Workers Builds, auto-deploy from `main`)
-- **Source control:** GitHub
+**Support:** WhatsApp `01948942202` • Telegram `@abdurrohimridwan`
 
 ## Features
 
 **Customer**
-- - Sign up, sign in (email and Google), password reset, profile editing
-- Product catalog with categories and search
-- Cart (saved in the browser) and wallet checkout
-- Wallet balance and deposit requests (bKash, Nagad, Binance, minimum 20 BDT) with payment proof upload
-- Order history with Orders / Completed / Received views and digital delivery details
-- Support tickets, notifications, website policies
+- Guest browsing across 5 main categories (with logos): Facebook ID (4 sub-categories), Virtual Number (Live OTP), YouTube Premium (Ready Gmail / Own Gmail × 1M/3M/6M), VPN, and Gmail (New & Old)
+- Google OAuth & email registration with optional Name and mandatory Website Password
+- Server-side **Single-Device Session Enforcement** (new login automatically signs out previous devices via DB + Realtime)
+- Automatic delivery vault credentials (`UID | Password | 2FA`, `Gmail | Password`, `Username | Password | Token`) with one-click copy
+- Pay-per-Success Virtual Number OTP flow (temporary wallet hold, auto-cancel & 100% auto-refund if no OTP arrives)
+- Dynamic payment methods (bKash/Nagad auto gateway ready + manual fallback) with normalized duplicate TrxID protection
+- Order history with status filters, Received orders, Wallet ledger history, Support tickets, Notifications & Privacy Policy
 
 **Admin**
-- Role-based admin panel (admin and support roles)
-- Deposit review: approve or reject, with proof preview
-- Product management: add products, update price, purchase cost and stock
-- Order management: mark completed, add delivery details, refund to wallet
+- Overview Dashboard (Total Orders, Sales, Profit, Users + Sales Overview chart)
+- Payment method Enable/Disable toggles & manual deposit approval queue
+- Product management with images, auto/manual delivery mode, purchase cost & selling price
+- Digital Stock Vault bulk import + **Google Sheets two-way sync** & post-delivery row removal queue
+- Virtual Number per-country pricing & service charge control
+- Order approval, completion, cancel & refund
+- Customer search by Gmail, manual wallet balance adjustment, force logout & **Audit Logs**
 
-## Security Design
+## Setup
 
-- Row Level Security is enabled on all 11 tables, and customers can only read or change their own data.
-- Roles live in a separate `user_roles` table that only admins can modify, so users cannot promote themselves.
-- Wallet balances and the transaction ledger have no client write access. All money movement goes through `SECURITY DEFINER` RPC functions:
-  `approve_deposit`, `reject_deposit`, `place_wallet_order`, `refund_order`.
-- Deposit approval, order payment and stock deduction each run in a single atomic transaction with row locks.
-- Order prices are always read from the database, never trusted from the client.
-- A database trigger (`guard_order_update`) blocks tampering with order amount, owner and status; refunds are only possible through `refund_order`.
-- Duplicate transaction references are rejected, ignoring case and spaces.
-- Column-level permissions restrict what customers can edit on profiles and notifications.
-- No secrets are stored in the repository. Only the public (publishable) Supabase key is used in the frontend.
+1. Install dependencies and copy `.env.example` to `.env`:
+   ```bash
+   npm install
+   ```
+   Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
-## Project Structure
+2. Apply database migrations **in order** (`00001` through `00011`) in Supabase SQL Editor.
 
-```
-src/
-  app/          app setup
-  components/   ui/ and layout/
-  features/     auth, cart, wallet, orders, support, notifications, admin
-  pages/        route-level screens
-  lib/          Supabase client
-  types/        TypeScript types
-supabase/
-  migrations/   ordered SQL migrations (00001 to 00005)
-```
+3. *(Optional, for live external integrations)* Deploy Supabase Edge Functions under `supabase/functions/`:
+   - `session-enforce`
+   - `sheets-sync` (secret: `GOOGLE_SERVICE_ACCOUNT_JSON`)
+   - `virtual-numbers` & `virtual-numbers-cleanup` (secrets: `GRIZZLYSMS_API_KEY`, `CRON_SECRET`)
+   - `payment-create` & `payment-webhook` (secrets: `BKASH_APP_KEY`, `BKASH_APP_SECRET`, `NAGAD_MERCHANT_ID`, `NAGAD_PRIVATE_KEY`, `PAYMENT_WEBHOOK_SECRET`)
 
-## Getting Started
-
-1. Install dependencies:
-
-```
-npm install
-```
-
-2. Copy `.env.example` to `.env` and fill in your Supabase project values:
-
-```
-VITE_SUPABASE_URL=
-VITE_SUPABASE_PUBLISHABLE_KEY=
-```
-
-3. In the Supabase SQL Editor, run the files in `supabase/migrations` in order (00001 to 00005).
-
-4. Start the dev server:
-
-```
-npm run dev
-```
-
-## Deployment
-
-Pushing to `main` triggers an automatic build on Cloudflare (`npm run build`, then `npx wrangler deploy`).
-Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `NODE_VERSION=22` as build variables.
-
-## Notes and Limitations
-
-- Google sign-in runs in Google's "Testing" mode, so only approved test users can use it. Publishing it needs a public privacy policy page.
-- Email confirmation is turned off in the demo project for easy sign-up. Enable it for production.
-- Free-tier limits apply (Supabase Free pauses an inactive project after about a week).
-
-## Roadmap
-
-- Hide `purchase_cost` from the public product API (admin-only access)
-- Sales reports, expense tracking, profit and loss, CSV export, audit logs
-- Clean up remaining lint warnings and split the JS bundle
+4. Run locally or build:
+   ```bash
+   npm run dev
+   npm run lint
+   npm run build
+   ```

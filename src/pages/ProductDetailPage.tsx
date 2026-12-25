@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import {
   ArrowLeft,
@@ -8,15 +8,14 @@ import {
   ShoppingCart,
   Sparkles,
 } from 'lucide-react'
+import {
+  fetchPublicProductById,
+  fetchPublicProductVariants,
+} from '../services/catalogService'
 import { supabase } from '../lib/supabase'
-import type { Product } from '../types/database'
-import { useCart } from '../features/cart/CartContext'
-
-// The purchase cost is never requested on the public product page.
-type PublicProduct = Omit<Product, 'purchase_cost'>
-
-const PUBLIC_COLUMNS =
-  'id, category_id, title, slug, description, price, stock, image_url, delivery_type, is_featured, is_active, created_at, updated_at'
+import { validateGmailAddress } from '../lib/validation'
+import type { PublicProduct, PublicProductVariant } from '../types/database'
+import { useCart } from '../hooks/useCart'
 
 export function ProductDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -24,64 +23,124 @@ export function ProductDetailPage() {
   const { addToCart, totalItems } = useCart()
 
   const [product, setProduct] = useState<PublicProduct | null>(null)
+  const [variants, setVariants] = useState<PublicProductVariant[]>([])
+  const [selectedVariantId, setSelectedVariantId] = useState<string>('')
+  const [customerInput, setCustomerInput] = useState('')
   const [loading, setLoading] = useState(true)
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let active = true
-
-    async function loadProduct() {
-      const { data } = await supabase
-        .from('products')
-        .select(PUBLIC_COLUMNS)
-        .eq('id', id ?? '')
-        .maybeSingle()
-
-      if (!active) return
-      setProduct((data as unknown as PublicProduct | null) ?? null)
+  const refreshProduct = useCallback(async (pid: string) => {
+    try {
+      const [prod, vars] = await Promise.all([
+        fetchPublicProductById(pid),
+        fetchPublicProductVariants(pid),
+      ])
+      setProduct(prod)
+      setVariants(vars)
+      setSelectedVariantId((prev) =>
+        prev && vars.some((v) => v.id === prev) ? prev : vars[0]?.id ?? '',
+      )
+    } finally {
       setLoading(false)
     }
+  }, [])
 
-    loadProduct()
+  useEffect(() => {
+    if (!id) return
+    refreshProduct(id)
+
+    const onFocus = () => refreshProduct(id)
+    window.addEventListener('focus', onFocus)
+
+    const channel = supabase
+      .channel(`product-detail-${id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products', filter: `id=eq.${id}` }, () => refreshProduct(id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'product_variants', filter: `product_id=eq.${id}` }, () => refreshProduct(id))
+      .subscribe()
+
     return () => {
-      active = false
+      window.removeEventListener('focus', onFocus)
+      supabase.removeChannel(channel)
     }
-  }, [id])
+  }, [id, refreshProduct])
 
-  const inStock = (product?.stock ?? 0) > 0
+  const selectedVariant = variants.find((v) => v.id === selectedVariantId) ?? null
+  const displayPrice = selectedVariant
+    ? Number(selectedVariant.price)
+    : Number(product?.price ?? 0)
+  const displayStock = selectedVariant
+    ? Number(selectedVariant.stock)
+    : Number(product?.stock ?? 0)
+  const inStock = displayStock > 0
+
+  const validateAndBuildPayload = () => {
+    if (!product || !inStock) return null
+    setError(null)
+    let normalizedInput: string | null = customerInput.trim() || null
+    if (product.requires_customer_input) {
+      const label = product.customer_input_label || 'required info'
+      if (label.toLowerCase().includes('gmail')) {
+        const gmailCheck = validateGmailAddress(customerInput)
+        if (!gmailCheck.valid) {
+          setError(gmailCheck.error ?? 'Enter a valid @gmail.com address.')
+          return null
+        }
+        normalizedInput = gmailCheck.normalized
+      } else if (!normalizedInput) {
+        setError(`Please enter ${label}.`)
+        return null
+      }
+    }
+    return {
+      product,
+      variantId: selectedVariant?.id ?? null,
+      variantName: selectedVariant?.name ?? null,
+      unitPrice: displayPrice,
+      maxStock: displayStock,
+      quantity,
+      customerInput: normalizedInput,
+    }
+  }
 
   const handleAdd = () => {
-    if (!product || !inStock) return
-    addToCart({ ...product, purchase_cost: 0 }, quantity)
+    const payload = validateAndBuildPayload()
+    if (!payload) return
+    addToCart(payload)
     setAdded(true)
   }
 
   const handleBuyNow = () => {
-    if (!product || !inStock) return
-    addToCart({ ...product, purchase_cost: 0 }, quantity)
+    const payload = validateAndBuildPayload()
+    if (!payload) return
+    addToCart(payload)
     navigate('/checkout')
   }
+
+  const expectsGmail = Boolean(
+    product?.customer_input_label?.toLowerCase().includes('gmail'),
+  )
 
   return (
     <div className="min-h-screen bg-black px-4 pt-5 pb-28 text-white">
       <div className="mx-auto max-w-3xl space-y-5">
         <button
           type="button"
-          onClick={() => navigate('/')}
+          onClick={() => navigate(-1)}
           className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to store
+          <ArrowLeft className="h-4 w-4" /> Back
         </button>
 
-        {loading ? (
+        {id && loading ? (
           <div className="h-80 animate-pulse rounded-2xl border border-zinc-800 bg-zinc-950" />
         ) : !product ? (
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-8 text-center">
             <p className="text-sm text-zinc-300">This product is not available.</p>
             <button
               type="button"
-              onClick={() => navigate('/')}
+              onClick={() => navigate('/products')}
               className="mt-4 rounded-xl bg-purple-600 px-4 py-2 text-xs font-bold text-white hover:bg-purple-500"
             >
               Browse products
@@ -104,12 +163,16 @@ export function ProductDetailPage() {
             <div className="space-y-4 p-5">
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="rounded bg-purple-500/10 px-2 py-0.5 font-medium text-purple-300 uppercase">
-                  {product.delivery_type} delivery
+                  {product.delivery_mode === 'manual'
+                    ? 'Manual Approval'
+                    : product.delivery_mode === 'auto_sheet'
+                      ? 'Auto Delivery (Google Sheets)'
+                      : 'Instant Auto Delivery'}
                 </span>
                 <span
                   className={inStock ? 'text-emerald-300' : 'font-semibold text-red-400'}
                 >
-                  {inStock ? `In stock: ${product.stock}` : 'Out of stock'}
+                  {inStock ? `In stock: ${displayStock}` : 'Out of stock'}
                 </span>
               </div>
 
@@ -121,9 +184,82 @@ export function ProductDetailPage() {
                 {product.description || 'Digital product / online service'}
               </p>
 
+              {product.credential_format !== 'text' && (
+                <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5 text-xs text-zinc-300">
+                  Delivery Format:{' '}
+                  <span className="font-mono font-semibold text-purple-300">
+                    {product.credential_format === 'uid_pass_2fa'
+                      ? 'UID | Password | 2FA'
+                      : product.credential_format === 'gmail_pass'
+                        ? 'Gmail | Password'
+                        : 'Gmail/Username | Password | Token'}
+                  </span>
+                </div>
+              )}
+
+              {variants.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-zinc-300">
+                    Select Duration / Plan
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {variants.map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedVariantId(v.id)
+                          setQuantity(1)
+                        }}
+                        className={`rounded-xl border p-3 text-center transition ${
+                          selectedVariantId === v.id
+                            ? 'border-purple-500 bg-purple-600/20 text-white'
+                            : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700'
+                        }`}
+                      >
+                        <p className="text-xs font-bold">{v.name}</p>
+                        <p className="mt-0.5 text-xs text-purple-300">
+                          ৳ {Number(v.price).toFixed(0)}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {product.requires_customer_input && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                    {product.customer_input_label || 'Required Information'} *
+                  </label>
+                  <input
+                    type={expectsGmail ? 'email' : 'text'}
+                    required
+                    value={customerInput}
+                    onChange={(e) => {
+                      setCustomerInput(e.target.value)
+                      if (error) setError(null)
+                    }}
+                    placeholder={
+                      expectsGmail ? 'e.g. yourname@gmail.com' : 'Enter required details'
+                    }
+                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-purple-500 focus:outline-none"
+                  />
+                  <p className="mt-1 text-[11px] text-zinc-400">
+                    Order stays Pending until Admin activates &amp; approves it.
+                  </p>
+                </div>
+              )}
+
+              {error && (
+                <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                  {error}
+                </p>
+              )}
+
               <div className="flex items-center justify-between border-t border-zinc-800 pt-4">
                 <span className="text-2xl font-extrabold text-white">
-                  ৳ {Number(product.price).toFixed(0)}
+                  ৳ {displayPrice.toFixed(0)}
                 </span>
 
                 <div className="flex items-center gap-2">
@@ -139,9 +275,9 @@ export function ProductDetailPage() {
                   <span className="w-8 text-center text-sm font-bold">{quantity}</span>
                   <button
                     type="button"
-                    disabled={!inStock || quantity >= product.stock}
+                    disabled={!inStock || quantity >= displayStock}
                     onClick={() =>
-                      setQuantity((q) => Math.min(product.stock, q + 1))
+                      setQuantity((q) => Math.min(displayStock, q + 1))
                     }
                     className="rounded-lg border border-zinc-700 p-1.5 hover:bg-zinc-800 disabled:opacity-40"
                     aria-label="Increase quantity"

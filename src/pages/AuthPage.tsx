@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Lock, Mail, User, ArrowLeft, Loader2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { validateEmailAddress } from '../lib/validation'
 
 type AuthMode = 'login' | 'register' | 'reset' | 'update'
 
@@ -18,8 +19,6 @@ export function AuthPage() {
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
-  // When the user opens the password-reset link from their email,
-  // Supabase signs them in temporarily and fires PASSWORD_RECOVERY.
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') {
@@ -38,16 +37,25 @@ export function AuthPage() {
     setLoading(true)
 
     try {
+      if (mode !== 'update') {
+        const emailCheck = validateEmailAddress(email)
+        if (!emailCheck.valid) {
+          throw new Error(emailCheck.error ?? 'Enter a valid email address.')
+        }
+      }
       if (mode === 'login') {
         const { error: signInErr } = await supabase.auth.signInWithPassword({
-          email,
+          email: email.trim().toLowerCase(),
           password,
         })
         if (signInErr) throw signInErr
         navigate('/account')
       } else if (mode === 'register') {
+        if (password.length < 6) {
+          throw new Error('Password is required (at least 6 characters).')
+        }
         const { data, error: signUpErr } = await supabase.auth.signUp({
-          email,
+          email: email.trim().toLowerCase(),
           password,
           options: {
             data: { full_name: fullName.trim() || email.split('@')[0] },
@@ -57,7 +65,9 @@ export function AuthPage() {
         if (data.session) {
           navigate('/account')
         } else {
-          setMessage('Account created! Please check your email to confirm your account.')
+          setMessage(
+            'Account created! Please check your email to confirm your account.',
+          )
         }
       } else if (mode === 'update') {
         if (password !== confirmPassword) {
@@ -65,12 +75,18 @@ export function AuthPage() {
         }
         const { error: updateErr } = await supabase.auth.updateUser({ password })
         if (updateErr) throw updateErr
+        try {
+          await supabase.rpc('mark_password_set')
+        } catch {
+          // ignore if migration 00008 hasn't been applied yet
+        }
         window.history.replaceState(null, '', '/auth')
         navigate('/account')
       } else {
-        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/auth`,
-        })
+        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
+          email,
+          { redirectTo: `${window.location.origin}/auth` },
+        )
         if (resetErr) throw resetErr
         setMessage('Password reset link sent to your email.')
       }
@@ -112,8 +128,8 @@ export function AuthPage() {
             {mode === 'update' && 'Set a New Password'}
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            {mode === 'login' && 'Sign in to access your wallet and digital orders.'}
-            {mode === 'register' && 'Join to top up your wallet and shop digital products.'}
+            {mode === 'login' && 'One active device allowed per account at a time.'}
+            {mode === 'register' && 'Name is optional, website password is required.'}
             {mode === 'reset' && 'Enter your email to receive a password reset link.'}
             {mode === 'update' && 'Choose a new password for your account.'}
           </p>
@@ -134,16 +150,15 @@ export function AuthPage() {
           {mode === 'register' && (
             <div>
               <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                Full Name
+                Full Name (Optional)
               </label>
               <div className="relative">
                 <User className="absolute top-3 left-3.5 h-4 w-4 text-zinc-500" />
                 <input
                   type="text"
-                  required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Taiab Ahmed"
+                  placeholder="Optional"
                   className="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2.5 pr-4 pl-10 text-sm text-white placeholder-zinc-500 focus:border-purple-500 focus:outline-none"
                 />
               </div>
@@ -151,29 +166,29 @@ export function AuthPage() {
           )}
 
           {mode !== 'update' && (
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-              Email Address
-            </label>
-            <div className="relative">
-              <Mail className="absolute top-3 left-3.5 h-4 w-4 text-zinc-500" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2.5 pr-4 pl-10 text-sm text-white placeholder-zinc-500 focus:border-purple-500 focus:outline-none"
-              />
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Gmail / Email Address
+              </label>
+              <div className="relative">
+                <Mail className="absolute top-3 left-3.5 h-4 w-4 text-zinc-500" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@gmail.com"
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2.5 pr-4 pl-10 text-sm text-white placeholder-zinc-500 focus:border-purple-500 focus:outline-none"
+                />
+              </div>
             </div>
-          </div>
           )}
 
           {mode !== 'reset' && (
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="text-xs font-medium text-zinc-300">
-                  {mode === 'update' ? 'New Password' : 'Password'}
+                  {mode === 'update' ? 'New Password' : 'Website Password *'}
                 </label>
                 {mode === 'login' && (
                   <button
@@ -250,8 +265,11 @@ export function AuthPage() {
               onClick={handleGoogleLogin}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800"
             >
-              Continue with Google
+              Continue with Google (Gmail)
             </button>
+            <p className="mt-2 text-center text-[10px] text-zinc-500">
+              After Google sign-up, you will be prompted to set a website password.
+            </p>
           </>
         )}
 
