@@ -54,6 +54,32 @@ export async function fetchMyPaymentTransactions(
   return (data ?? []) as PaymentTransaction[]
 }
 
+export async function fetchAllPaymentTransactions(): Promise<
+  PaymentTransaction[]
+> {
+  const { data, error } = await supabase
+    .from('payment_transactions')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(100)
+
+  if (error) throw new Error(error.message)
+  return (data ?? []) as PaymentTransaction[]
+}
+
+export async function reviewPaymentTransaction(
+  txnId: string,
+  action: 'approve' | 'reject',
+  note?: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('admin_review_payment_transaction', {
+    p_txn_id: txnId,
+    p_action: action,
+    p_note: note ?? null,
+  })
+  if (error) throw new Error(error.message)
+}
+
 export async function initiateAutoPayment(
   methodCode: string,
   amount: number,

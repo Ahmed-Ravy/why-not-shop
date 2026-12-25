@@ -163,7 +163,10 @@ Deno.serve(async (req) => {
           // Collect row indices bottom-up so deleting doesn't shift indices
           const deleteIndices: number[] = []
           for (let i = rows.length - 1; i >= 0; i--) {
-            const uidCell = String(rows[i]?.[0] ?? '').trim().toLowerCase()
+            const firstCell = String(rows[i]?.[0] ?? '').trim()
+            const uidCell = (firstCell.includes('|') ? firstCell.split('|')[0] : firstCell)
+              .trim()
+              .toLowerCase()
             if (uidCell && soldKeys.has(uidCell)) {
               deleteIndices.push(i)
             }
@@ -221,9 +224,21 @@ Deno.serve(async (req) => {
         const rows: string[][] = sheetData.values ?? []
 
         for (let i = 0; i < rows.length; i++) {
-          const uid = String(rows[i]?.[0] ?? '').trim()
-          const pass = String(rows[i]?.[1] ?? '').trim()
-          const twoFa = String(rows[i]?.[2] ?? '').trim()
+          const colA = String(rows[i]?.[0] ?? '').trim()
+          const colB = String(rows[i]?.[1] ?? '').trim()
+          const colC = String(rows[i]?.[2] ?? '').trim()
+
+          // Support both 3 separate columns (A=UID, B=Password, C=2FA)
+          // AND single pipe-separated line pasted in Column A ("UID | Password | 2FA")
+          let uid = colA
+          let pass = colB
+          let twoFa = colC
+          if (colA.includes('|') && !colB) {
+            const parts = colA.split('|').map((s) => s.trim())
+            uid = parts[0] ?? ''
+            pass = parts[1] ?? ''
+            twoFa = parts[2] ?? ''
+          }
           if (!uid || !pass || uid.toLowerCase() === 'uid') continue
 
           const rawLine = twoFa ? `${uid} | ${pass} | ${twoFa}` : `${uid} | ${pass}`

@@ -32,13 +32,16 @@ Digital products & services e-commerce platform (`Whynotshopping.com`) featuring
    ```
    Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
-2. Apply database migrations **in order** (`00001` through `00011`) in Supabase SQL Editor.
+2. Apply database migrations **in order** (`00001` through `00012`) in Supabase SQL Editor.
 
-3. *(Optional, for live external integrations)* Deploy Supabase Edge Functions under `supabase/functions/`:
+3. Deploy Supabase Edge Functions under `supabase/functions/` and set secrets:
    - `session-enforce`
-   - `sheets-sync` (secret: `GOOGLE_SERVICE_ACCOUNT_JSON`)
-   - `virtual-numbers` & `virtual-numbers-cleanup` (secrets: `GRIZZLYSMS_API_KEY`, `CRON_SECRET`)
-   - `payment-create` & `payment-webhook` (secrets: `BKASH_APP_KEY`, `BKASH_APP_SECRET`, `NAGAD_MERCHANT_ID`, `NAGAD_PRIVATE_KEY`, `PAYMENT_WEBHOOK_SECRET`)
+   - `sheets-sync` (`GOOGLE_SERVICE_ACCOUNT_JSON`)
+   - `virtual-numbers` & `virtual-numbers-cleanup` (`GRIZZLYSMS_API_KEY` and/or `SMSPINVERIFY_API_KEY`, `CRON_SECRET`)
+   - `payment-create` & `payment-webhook`:
+     - bKash Merchant: `BKASH_APP_KEY`, `BKASH_APP_SECRET`, `BKASH_USERNAME`, `BKASH_PASSWORD`, `BKASH_BASE_URL`
+     - UddoktaPay: `UDDOKTAPAY_API_KEY`, `UDDOKTAPAY_BASE_URL`
+     - Personal SMS Forwarder / Generic Webhook: `PAYMENT_WEBHOOK_SECRET`
 
 4. Run locally or build:
    ```bash

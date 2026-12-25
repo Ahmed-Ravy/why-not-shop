@@ -6,6 +6,37 @@ const corsHeaders = {
 }
 
 const GRIZZLY_BASE = 'https://api.grizzlysms.com/stubs/handler_api.php'
+const SMSPINVERIFY_BASE = 'https://api.smspinverify.com/json'
+
+async function grizzlyGetNumber(apiKey: string, serviceCode: string, countryCode: string) {
+  const apiUrl = new URL(GRIZZLY_BASE)
+  apiUrl.searchParams.set('api_key', apiKey)
+  apiUrl.searchParams.set('action', 'getNumber')
+  apiUrl.searchParams.set('service', serviceCode)
+  apiUrl.searchParams.set('country', countryCode)
+  const text = (await (await fetch(apiUrl.toString())).text()).trim()
+  if (!text.startsWith('ACCESS_NUMBER:')) {
+    return { ok: false as const, error: text }
+  }
+  const [, activationId, phoneNumber] = text.split(':')
+  return { ok: true as const, activationId, phoneNumber }
+}
+
+async function smsPinVerifyGetNumber(apiKey: string, appName: string, countryName: string) {
+  const apiUrl = new URL(`${SMSPINVERIFY_BASE}/get_number.php`)
+  apiUrl.searchParams.set('customer', apiKey)
+  apiUrl.searchParams.set('app', appName)
+  apiUrl.searchParams.set('country', countryName)
+  apiUrl.searchParams.set('shownid', '1')
+  const json = await (await fetch(apiUrl.toString())).json().catch(() => null)
+  if (!json || json.success === false) {
+    return { ok: false as const, error: json?.error || 'SMSPinVerify unavailable' }
+  }
+  const raw = String(json.number ?? json.data?.number ?? '')
+  const [phoneNumber, activationId] = raw.includes('|') ? raw.split('|') : [raw, raw]
+  if (!phoneNumber) return { ok: false as const, error: 'NO_NUMBERS' }
+  return { ok: true as const, activationId, phoneNumber }
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -21,6 +52,7 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     const grizzlyKey = Deno.env.get('GRIZZLYSMS_API_KEY')
+    const smsPinKey = Deno.env.get('SMSPINVERIFY_API_KEY')
     const admin = createClient(supabaseUrl, serviceKey)
 
     const token = authHeader.replace('Bearer ', '')
@@ -35,21 +67,10 @@ Deno.serve(async (req) => {
     const body = await req.json()
     const action = String(body?.action ?? '')
 
-    if (!grizzlyKey) {
-      return Response.json(
-        {
-          error:
-            'GRIZZLYSMS_API_KEY is not configured yet. Add it in Supabase Edge Function secrets to enable live numbers.',
-        },
-        { status: 503, headers: corsHeaders },
-      )
-    }
-
     if (action === 'buy') {
       const serviceId = String(body?.service_id ?? '')
       const idempotencyKey = String(body?.idempotency_key ?? crypto.randomUUID())
 
-      // 1) Fetch service config
       const { data: svc, error: svcErr } = await admin
         .from('virtual_number_services')
         .select('*')
@@ -60,7 +81,21 @@ Deno.serve(async (req) => {
         return Response.json({ error: 'Service not available' }, { status: 404, headers: corsHeaders })
       }
 
-      // 2) Atomically HOLD wallet balance first
+      const useSmsPin = svc.provider === 'smspinverify'
+      if (useSmsPin && !smsPinKey) {
+        return Response.json(
+          { error: 'SMSPINVERIFY_API_KEY is not configured in Supabase secrets.' },
+          { status: 503, headers: corsHeaders },
+        )
+      }
+      if (!useSmsPin && !grizzlyKey) {
+        return Response.json(
+          { error: 'GRIZZLYSMS_API_KEY is not configured in Supabase secrets.' },
+          { status: 503, headers: corsHeaders },
+        )
+      }
+
+      // 1) Atomically HOLD wallet balance first
       const { data: vnOrderId, error: holdErr } = await admin.rpc('hold_wallet_for_number', {
         p_user_id: user.id,
         p_service_id: serviceId,
@@ -73,35 +108,28 @@ Deno.serve(async (req) => {
         )
       }
 
-      // 3) Request live number from GrizzlySMS
-      const apiUrl = new URL(GRIZZLY_BASE)
-      apiUrl.searchParams.set('api_key', grizzlyKey)
-      apiUrl.searchParams.set('action', 'getNumber')
-      apiUrl.searchParams.set('service', svc.service_code)
-      apiUrl.searchParams.set('country', svc.country_code)
+      // 2) Provision live number from configured provider
+      const result = useSmsPin
+        ? await smsPinVerifyGetNumber(smsPinKey!, svc.service_name, svc.country_name)
+        : await grizzlyGetNumber(grizzlyKey!, svc.service_code, svc.country_code)
 
-      const res = await fetch(apiUrl.toString())
-      const text = (await res.text()).trim()
-
-      if (!text.startsWith('ACCESS_NUMBER:')) {
-        // Immediately auto-refund the full held balance with 0 fee!
+      if (!result.ok) {
         await admin.rpc('refund_number_hold', {
           p_vn_order_id: vnOrderId,
           p_otp_status: 'failed',
-          p_reason: `Provider unavailable (${text}). Full hold refunded.`,
+          p_reason: `Provider unavailable (${result.error}). Full hold refunded.`,
         })
         return Response.json(
-          { error: `No number available right now (${text}). Wallet hold refunded.` },
+          { error: `No number available (${result.error}). Wallet hold refunded.` },
           { status: 409, headers: corsHeaders },
         )
       }
 
-      const [, activationId, phoneNumber] = text.split(':')
       const { data: updatedOrder } = await admin
         .from('virtual_number_orders')
         .update({
-          provider_activation_id: activationId,
-          phone_number: phoneNumber,
+          provider_activation_id: result.activationId,
+          phone_number: result.phoneNumber,
         })
         .eq('id', vnOrderId)
         .select('*')
@@ -126,10 +154,9 @@ Deno.serve(async (req) => {
         return Response.json({ order: ord }, { headers: corsHeaders })
       }
 
-      // Expired check -> cancel at provider & auto-refund
       const isExpired = new Date(ord.expires_at).getTime() <= Date.now()
       if (action === 'cancel' || isExpired) {
-        if (ord.provider_activation_id) {
+        if (ord.provider !== 'smspinverify' && grizzlyKey && ord.provider_activation_id) {
           const cancelUrl = new URL(GRIZZLY_BASE)
           cancelUrl.searchParams.set('api_key', grizzlyKey)
           cancelUrl.searchParams.set('action', 'setStatus')
@@ -152,33 +179,32 @@ Deno.serve(async (req) => {
         return Response.json({ order: refunded }, { headers: corsHeaders })
       }
 
-      // Poll OTP from GrizzlySMS
-      const statusUrl = new URL(GRIZZLY_BASE)
-      statusUrl.searchParams.set('api_key', grizzlyKey)
-      statusUrl.searchParams.set('action', 'getStatus')
-      statusUrl.searchParams.set('id', ord.provider_activation_id)
-      const res = await fetch(statusUrl.toString())
-      const text = (await res.text()).trim()
+      if (ord.provider === 'grizzlysms' && grizzlyKey && ord.provider_activation_id) {
+        const statusUrl = new URL(GRIZZLY_BASE)
+        statusUrl.searchParams.set('api_key', grizzlyKey)
+        statusUrl.searchParams.set('action', 'getStatus')
+        statusUrl.searchParams.set('id', ord.provider_activation_id)
+        const text = (await (await fetch(statusUrl.toString())).text()).trim()
 
-      if (text.startsWith('STATUS_OK:')) {
-        const otpCode = text.slice('STATUS_OK:'.length).trim()
-        await admin.rpc('capture_number_charge', {
-          p_vn_order_id: ord.id,
-          p_otp_code: otpCode,
-        })
-        // Confirm activation success at GrizzlySMS
-        const doneUrl = new URL(GRIZZLY_BASE)
-        doneUrl.searchParams.set('api_key', grizzlyKey)
-        doneUrl.searchParams.set('action', 'setStatus')
-        doneUrl.searchParams.set('id', ord.provider_activation_id)
-        doneUrl.searchParams.set('status', '6')
-        await fetch(doneUrl.toString()).catch(() => {})
-      } else if (text === 'STATUS_CANCEL') {
-        await admin.rpc('refund_number_hold', {
-          p_vn_order_id: ord.id,
-          p_otp_status: 'cancelled',
-          p_reason: 'Cancelled by provider — full hold auto-refunded',
-        })
+        if (text.startsWith('STATUS_OK:')) {
+          const otpCode = text.slice('STATUS_OK:'.length).trim()
+          await admin.rpc('capture_number_charge', {
+            p_vn_order_id: ord.id,
+            p_otp_code: otpCode,
+          })
+          const doneUrl = new URL(GRIZZLY_BASE)
+          doneUrl.searchParams.set('api_key', grizzlyKey)
+          doneUrl.searchParams.set('action', 'setStatus')
+          doneUrl.searchParams.set('id', ord.provider_activation_id)
+          doneUrl.searchParams.set('status', '6')
+          await fetch(doneUrl.toString()).catch(() => {})
+        } else if (text === 'STATUS_CANCEL') {
+          await admin.rpc('refund_number_hold', {
+            p_vn_order_id: ord.id,
+            p_otp_status: 'cancelled',
+            p_reason: 'Cancelled by provider — full hold auto-refunded',
+          })
+        }
       }
 
       const { data: latest } = await admin

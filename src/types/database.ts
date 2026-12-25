@@ -185,7 +185,15 @@ export interface PaymentTransaction {
   transaction_ref: string | null
   amount: number
   currency: string
-  status: 'initiated' | 'pending' | 'paid' | 'failed' | 'cancelled' | 'expired'
+  status:
+    | 'initiated'
+    | 'pending'
+    | 'paid'
+    | 'needs_review'
+    | 'failed'
+    | 'cancelled'
+    | 'expired'
+  review_reason?: string | null
   verified_at: string | null
   created_at: string
 }
