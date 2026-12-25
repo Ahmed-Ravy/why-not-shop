@@ -1,6 +1,6 @@
 # WHY NOT SHOP
 
-Digital products & services e-commerce platform (`Whynotshopping.com`) featuring wallet checkout, automatic/manual delivery, Google Sheets stock sync, Live OTP virtual numbers, single-device session enforcement, and a modular Admin dashboard.
+Digital products & services e-commerce platform (`https://whynotshopping.shop`) featuring wallet checkout, automatic/manual delivery, Google Sheets stock sync, Live OTP virtual numbers, single-device session enforcement, and a modular Admin dashboard.
 
 **Support:** WhatsApp `01948942202` • Telegram `@abdurrohimridwan`
 

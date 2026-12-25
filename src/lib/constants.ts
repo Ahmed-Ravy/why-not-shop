@@ -1,7 +1,7 @@
 export const BRAND = {
   name: 'WHY NOT SHOP',
   tagline: 'Digital Products & Services',
-  url: 'Whynotshopping.com',
+  url: 'whynotshopping.shop',
   whatsapp: '01948942202',
   whatsappHref: 'https://wa.me/8801948942202',
   telegram: '@abdurrohimridwan',
