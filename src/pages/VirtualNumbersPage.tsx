@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import {
-  Clock,
   Loader2,
   MessageCircle,
   RefreshCw,
-  ShieldCheck,
   Wallet,
   XCircle,
 } from 'lucide-react'
@@ -151,36 +149,19 @@ export function VirtualNumbersPage() {
       <TopHeader />
       <main className="mx-auto max-w-4xl space-y-6 px-4 pt-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="flex items-center gap-2 text-xl font-extrabold">
-              <MessageCircle className="h-5 w-5 text-emerald-400" />
-              Virtual Numbers &amp; Live OTP
-            </h1>
-            <p className="text-xs text-zinc-400">
-              Pay-per-Success: Balance is held temporarily. Full auto-refund if no OTP arrives.
-            </p>
-          </div>
+          <h1 className="flex items-center gap-2 text-xl font-extrabold">
+            <MessageCircle className="h-5 w-5 text-emerald-400" />
+            Virtual Numbers
+          </h1>
           {user && (
             <div className="flex items-center gap-2 rounded-xl border border-purple-500/30 bg-purple-950/40 px-3 py-1.5 text-xs">
               <Wallet className="h-4 w-4 text-purple-400" />
-              <span>Available: ৳ {availableBalance.toFixed(2)}</span>
+              <span>৳ {availableBalance.toFixed(2)}</span>
               {heldBalance > 0 && (
                 <span className="text-amber-300">• Hold: ৳ {heldBalance.toFixed(2)}</span>
               )}
             </div>
           )}
-        </div>
-
-        <div className="grid gap-2.5 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-xs text-emerald-200 sm:grid-cols-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 shrink-0" /> Charged only on OTP success
-          </div>
-          <div className="flex items-center gap-2">
-            <Clock className="h-4 w-4 shrink-0" /> Auto-cancel after timeout
-          </div>
-          <div className="flex items-center gap-2">
-            <RefreshCw className="h-4 w-4 shrink-0" /> 100% Automatic Wallet Refund
-          </div>
         </div>
 
         {error && (

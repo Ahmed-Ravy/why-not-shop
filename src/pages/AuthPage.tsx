@@ -127,12 +127,6 @@ export function AuthPage() {
             {mode === 'reset' && 'Reset Password'}
             {mode === 'update' && 'Set a New Password'}
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            {mode === 'login' && 'One active device allowed per account at a time.'}
-            {mode === 'register' && 'Name is optional, website password is required.'}
-            {mode === 'reset' && 'Enter your email to receive a password reset link.'}
-            {mode === 'update' && 'Choose a new password for your account.'}
-          </p>
         </div>
 
         {error && (
@@ -150,7 +144,7 @@ export function AuthPage() {
           {mode === 'register' && (
             <div>
               <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                Full Name (Optional)
+                Full Name
               </label>
               <div className="relative">
                 <User className="absolute top-3 left-3.5 h-4 w-4 text-zinc-500" />
@@ -158,7 +152,7 @@ export function AuthPage() {
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Optional"
+                  placeholder="Full name"
                   className="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2.5 pr-4 pl-10 text-sm text-white placeholder-zinc-500 focus:border-purple-500 focus:outline-none"
                 />
               </div>
@@ -168,7 +162,7 @@ export function AuthPage() {
           {mode !== 'update' && (
             <div>
               <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                Gmail / Email Address
+                Email
               </label>
               <div className="relative">
                 <Mail className="absolute top-3 left-3.5 h-4 w-4 text-zinc-500" />
@@ -188,7 +182,7 @@ export function AuthPage() {
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="text-xs font-medium text-zinc-300">
-                  {mode === 'update' ? 'New Password' : 'Website Password *'}
+                  {mode === 'update' ? 'New Password' : 'Password'}
                 </label>
                 {mode === 'login' && (
                   <button
@@ -265,11 +259,8 @@ export function AuthPage() {
               onClick={handleGoogleLogin}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800"
             >
-              Continue with Google (Gmail)
+              Continue with Google
             </button>
-            <p className="mt-2 text-center text-[10px] text-zinc-500">
-              After Google sign-up, you will be prompted to set a website password.
-            </p>
           </>
         )}
 

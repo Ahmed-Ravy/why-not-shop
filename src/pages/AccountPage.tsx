@@ -7,7 +7,6 @@ import {
   Save,
   UserCircle,
   History,
-  Smartphone,
   Package,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
@@ -120,7 +119,7 @@ export function AccountPage() {
           </p>
           {heldBalance > 0 && (
             <p className="mt-1 text-xs text-amber-300">
-              Temporarily held for Virtual Number OTP: ৳ {heldBalance.toFixed(2)}
+              Hold: ৳ {heldBalance.toFixed(2)}
             </p>
           )}
           <div className="mt-4 grid grid-cols-2 gap-2">
@@ -141,14 +140,6 @@ export function AccountPage() {
           </div>
         </div>
 
-        {/* Single Device Security Notice */}
-        <div className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3.5 text-xs text-zinc-300">
-          <Smartphone className="h-4 w-4 shrink-0 text-purple-400" />
-          <span>
-            Single-device protection active. Logging in on another phone automatically logs out this device.
-          </span>
-        </div>
-
         {/* Admin Dashboard Shortcut */}
         {isStaff && (
           <button
@@ -158,14 +149,9 @@ export function AccountPage() {
           >
             <div className="flex items-center gap-3">
               <ShieldCheck className="h-5 w-5 text-emerald-400" />
-              <div>
-                <p className="text-sm font-semibold text-emerald-300">
-                  Admin Control Panel
-                </p>
-                <p className="text-xs text-emerald-400/80">
-                  Overview, deposits, stock, sheets sync, users &amp; pricing
-                </p>
-              </div>
+              <p className="text-sm font-semibold text-emerald-300">
+                Admin Dashboard
+              </p>
             </div>
             <span className="text-xs font-semibold text-emerald-300">Open →</span>
           </button>
@@ -189,7 +175,7 @@ export function AccountPage() {
           )}
           <div>
             <label className="mb-1 block text-xs text-zinc-400">
-              Full Name (Optional)
+              Full Name
             </label>
             <input
               type="text"
@@ -200,7 +186,7 @@ export function AccountPage() {
           </div>
           <div>
             <label className="mb-1 block text-xs text-zinc-400">
-              Phone Number (BD: 013–019, 11 digits)
+              Phone Number
             </label>
             <input
               type="tel"

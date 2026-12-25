@@ -54,10 +54,7 @@ export function SetPasswordPage() {
         <span className="text-xs font-semibold tracking-wider text-purple-400 uppercase">
           WHY NOT SHOP
         </span>
-        <h1 className="mt-1 text-xl font-extrabold">Set Your Website Password</h1>
-        <p className="mt-1 text-xs text-zinc-400">
-          Setting a website password is required to complete your Google account registration. Name is optional.
-        </p>
+        <h1 className="mt-1 text-xl font-extrabold">Set Password</h1>
 
         {error && (
           <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">
@@ -68,7 +65,7 @@ export function SetPasswordPage() {
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-              Full Name (Optional)
+              Full Name
             </label>
             <div className="relative">
               <User className="absolute top-3 left-3.5 h-4 w-4 text-zinc-500" />
@@ -76,7 +73,7 @@ export function SetPasswordPage() {
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your name (optional)"
+                placeholder="Full name"
                 className="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2.5 pr-4 pl-10 text-sm text-white placeholder-zinc-500 focus:border-purple-500 focus:outline-none"
               />
             </div>
@@ -84,7 +81,7 @@ export function SetPasswordPage() {
 
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-              Website Password *
+              Password
             </label>
             <div className="relative">
               <Lock className="absolute top-3 left-3.5 h-4 w-4 text-zinc-500" />
@@ -102,7 +99,7 @@ export function SetPasswordPage() {
 
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-              Confirm Password *
+              Confirm Password
             </label>
             <div className="relative">
               <Lock className="absolute top-3 left-3.5 h-4 w-4 text-zinc-500" />

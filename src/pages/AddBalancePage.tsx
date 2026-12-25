@@ -46,7 +46,7 @@ const FALLBACK_METHODS: PaymentMethod[] = [
     gateway_provider: null,
     is_enabled: true,
     account_number: '01777777777',
-    instructions: 'Send BDT amount (min 20 BDT) and enter the Sender Number + TrxID.',
+    instructions: 'Send money and enter Sender Number + TrxID.',
     min_amount: 20,
     max_amount: 100000,
     sort_order: 1,
@@ -58,7 +58,7 @@ const FALLBACK_METHODS: PaymentMethod[] = [
     gateway_provider: null,
     is_enabled: true,
     account_number: '01888888888',
-    instructions: 'Send BDT amount (min 20 BDT) and enter the Sender Number + TrxID.',
+    instructions: 'Send money and enter Sender Number + TrxID.',
     min_amount: 20,
     max_amount: 100000,
     sort_order: 2,
@@ -70,7 +70,7 @@ const FALLBACK_METHODS: PaymentMethod[] = [
     gateway_provider: null,
     is_enabled: true,
     account_number: 'Binance Pay ID: 123456789',
-    instructions: 'Send equivalent BDT value (min 20 BDT) and enter your Order ID.',
+    instructions: 'Send payment and enter Pay ID / Order ID.',
     min_amount: 20,
     max_amount: 100000,
     sort_order: 3,
@@ -311,10 +311,7 @@ export function AddBalancePage() {
         </div>
 
         <div>
-          <h1 className="text-xl font-extrabold">Add Balance to Wallet</h1>
-          <p className="text-xs text-zinc-400">
-            Duplicate Transaction IDs are automatically blocked. Payment methods are controlled from Admin Panel.
-          </p>
+          <h1 className="text-xl font-extrabold">Add Balance</h1>
         </div>
 
         {/* Dynamic Payment Method Selector */}
@@ -378,7 +375,7 @@ export function AddBalancePage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                Amount (BDT, Min {selectedMethod?.min_amount ?? 20})
+                Amount (BDT)
               </label>
               <input
                 type="number"
@@ -395,8 +392,8 @@ export function AddBalancePage() {
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-zinc-300">
                   {selectedMethod.code.toLowerCase().includes('binance')
-                    ? 'Sender Binance Pay ID / Email'
-                    : 'Sender Mobile Number (013–019, 11 digits)'}
+                    ? 'Sender Pay ID / Email'
+                    : 'Sender Number'}
                 </label>
                 <input
                   type={
@@ -436,7 +433,7 @@ export function AddBalancePage() {
             <>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                  Transaction ID / Reference (6–32 letters/numbers)
+                  Transaction ID
                 </label>
                 <input
                   type="text"
@@ -454,7 +451,7 @@ export function AddBalancePage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                  Payment Proof Screenshot (JPG, PNG, WEBP — max 2 MB)
+                  Payment Proof (Optional)
                 </label>
                 <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-900/60 px-4 py-3 text-xs text-zinc-300 hover:border-purple-500">
                   <Upload className="h-4 w-4 text-purple-400" />

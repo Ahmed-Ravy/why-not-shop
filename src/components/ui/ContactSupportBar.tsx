@@ -7,12 +7,7 @@ export function ContactSupportBar({ compact = false }: { compact?: boolean }) {
       className={`rounded-2xl border border-zinc-800 bg-zinc-950 ${compact ? 'p-3' : 'p-4'}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-bold text-white">Need Help or Bulk Order?</p>
-          <p className="text-[11px] text-zinc-400">
-            24/7 Direct Support — {BRAND.url}
-          </p>
-        </div>
+        <p className="text-xs font-bold text-white">Support</p>
         <div className="flex flex-wrap items-center gap-2">
           <a
             href={BRAND.whatsappHref}

@@ -213,11 +213,6 @@ export function HomePage() {
               <p className="mt-3 text-3xl font-extrabold text-white">
                 ৳ {user ? availableBalance.toFixed(2) : '0.00'}
               </p>
-              <p className="mt-1 text-xs text-zinc-400">
-                {user
-                  ? 'Available for instant checkout & Live OTP'
-                  : 'Sign in to add balance & place orders'}
-              </p>
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-2">
@@ -475,7 +470,7 @@ export function HomePage() {
             <div className="flex-1 space-y-3 overflow-y-auto py-4">
               {items.length === 0 ? (
                 <p className="py-12 text-center text-sm text-zinc-400">
-                  Your cart is empty. Add digital products to get started.
+                  Your cart is empty.
                 </p>
               ) : (
                 items.map((item) => (

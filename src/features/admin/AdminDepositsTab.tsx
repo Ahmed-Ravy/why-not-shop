@@ -76,7 +76,7 @@ export function AdminDepositsTab({
       {isAdmin && methods.length > 0 && (
         <div className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
           <h3 className="text-sm font-bold text-white">
-            Payment Methods (Enable / Disable)
+            Payment Methods
           </h3>
           <div className="grid gap-2.5 sm:grid-cols-2">
             {methods.map((m) => (

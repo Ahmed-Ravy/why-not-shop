@@ -292,9 +292,11 @@ export function AdminInventoryTab({
         onSubmit={handleBulkAdd}
         className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-4"
       >
-        <h4 className="text-xs font-bold text-white">
-          Bulk Add Stock (One per line — Format:{' '}
-          <span className="font-mono text-purple-300">{formatHint}</span>)
+        <h4 className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-white">
+          <span>Bulk Add Stock</span>
+          <span className="font-mono text-[10px] font-normal text-purple-300">
+            {formatHint}
+          </span>
         </h4>
         <textarea
           rows={5}

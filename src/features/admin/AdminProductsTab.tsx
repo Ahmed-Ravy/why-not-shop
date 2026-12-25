@@ -389,7 +389,7 @@ export function AdminProductsTab({
         className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-5"
       >
         <h2 className="text-sm font-bold text-white">
-          Add New Product / Service (Auto or Manual)
+          Add Product
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <input
@@ -445,7 +445,7 @@ export function AdminProductsTab({
           </div>
           <div>
             <label className="mb-1 block text-[10px] text-zinc-400">
-              {deliveryMode === 'manual' ? 'Stock' : 'Initial (Vault=0)'}
+              Stock
             </label>
             <input
               type="number"
@@ -730,26 +730,10 @@ export function AdminProductsTab({
                 </button>
               </div>
 
-              {isAuto && (
-                <p className="text-[10px] text-amber-300/90">
-                  Note: For Auto Vault / Auto Sheets products, live stock shown on the Home page is counted from real available credentials inside the{' '}
-                  <button
-                    type="button"
-                    onClick={() => onJumpToInventory(p.id)}
-                    className="font-bold underline"
-                  >
-                    Stock / Sheets
-                  </button>{' '}
-                  tab (not Manual Stock).
-                </p>
-              )}
-
-              {/* Variants (e.g. YouTube Premium 1M / 3M / 6M) */}
+              {/* Variants (1M / 3M / 6M) */}
               {variants.length > 0 && (
                 <div className="space-y-2 rounded-xl border border-purple-500/20 bg-zinc-900/50 p-3">
-                  <p className="text-[11px] font-bold text-purple-300">
-                    Duration Plans / Variants (1M / 3M / 6M)
-                  </p>
+                  <p className="text-[11px] font-bold text-purple-300">Plans</p>
                   {variants.map((v) => {
                     const vd = variantDrafts[v.id] ?? {
                       price: String(Number(v.price)),

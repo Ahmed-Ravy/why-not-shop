@@ -104,10 +104,11 @@ export function ProductsPage() {
             <h1 className="text-xl font-extrabold">
               {activeCategory ? activeCategory.name : 'All Products'}
             </h1>
-            <p className="text-xs text-zinc-400">
-              {activeCategory?.description ||
-                'Browse Facebook IDs, YouTube Premium, VPN & Gmail accounts'}
-            </p>
+            {activeCategory?.description && (
+              <p className="text-xs text-zinc-400">
+                {activeCategory.description}
+              </p>
+            )}
           </div>
           <span className="text-xs text-zinc-400">
             {filteredProducts.length} items

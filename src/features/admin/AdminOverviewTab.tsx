@@ -39,7 +39,7 @@ export function AdminOverviewTab({
   if (error) {
     return (
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">
-        {error} (Apply migrations 00006–00010 in Supabase SQL Editor if not done yet.)
+        {error}
       </div>
     )
   }

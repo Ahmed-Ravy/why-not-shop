@@ -138,7 +138,7 @@ export function FeaturesPage() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-purple-400" />
-            <h1 className="text-xl font-extrabold">Support, Alerts &amp; Policies</h1>
+            <h1 className="text-xl font-extrabold">Support</h1>
           </div>
 
           {user && (

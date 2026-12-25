@@ -163,11 +163,7 @@ export function ProductDetailPage() {
             <div className="space-y-4 p-5">
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="rounded bg-purple-500/10 px-2 py-0.5 font-medium text-purple-300 uppercase">
-                  {product.delivery_mode === 'manual'
-                    ? 'Manual Approval'
-                    : product.delivery_mode === 'auto_sheet'
-                      ? 'Auto Delivery (Google Sheets)'
-                      : 'Instant Auto Delivery'}
+                  {product.delivery_mode === 'manual' ? 'Manual' : 'Auto'}
                 </span>
                 <span
                   className={inStock ? 'text-emerald-300' : 'font-semibold text-red-400'}
@@ -245,9 +241,6 @@ export function ProductDetailPage() {
                     }
                     className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-purple-500 focus:outline-none"
                   />
-                  <p className="mt-1 text-[11px] text-zinc-400">
-                    Order stays Pending until Admin activates &amp; approves it.
-                  </p>
                 </div>
               )}
 
